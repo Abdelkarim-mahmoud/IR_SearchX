@@ -151,6 +151,19 @@ with tab_search:
             value=10
         )
 
+    operator = "AND"
+
+    if method == "boolean":
+        operator = st.selectbox(
+            "Boolean Operator",
+            ["AND", "OR", "NOT"],
+            format_func=lambda value: {
+                "AND": "AND (All terms)",
+                "OR": "OR (Any term)",
+                "NOT": "NOT (Exclude later terms)"
+            }[value]
+        )
+
     if st.button("Search", type="primary"):
         if not query.strip():
             st.warning("Please enter a search query.")
@@ -160,7 +173,8 @@ with tab_search:
                     results = service.search(
                         query,
                         method=method,
-                        top_k=int(top_k)
+                        top_k=int(top_k),
+                        operator=operator
                     )
 
                 st.subheader(f"Found {len(results)} results")

@@ -14,10 +14,10 @@ class SearchService:
         self.reranker = reranker
         self.rag = rag_engine
 
-    def search(self, query, method="hybrid", top_k=10):
+    def search(self, query, method="hybrid", top_k=10, operator="AND"):
 
         if method == "boolean":
-            return self.classical.boolean_search(query)
+            return self.classical.boolean_search(query, operator=operator)
 
         elif method == "phrase":
             return self.classical.phrase_search(query)
