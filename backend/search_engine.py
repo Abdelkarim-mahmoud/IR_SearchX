@@ -29,18 +29,25 @@ class ClassicalSearchEngine:
             for term in terms
         ]
 
-        if operator.upper() == "AND":
-            result = postings[0]
+        operator = operator.upper()
+
+        if operator == "AND":
+            result = postings[0].copy()
             for posting in postings[1:]:
                 result &= posting
 
-        elif operator.upper() == "OR":
+        elif operator == "OR":
             result = set()
             for posting in postings:
                 result |= posting
 
+        elif operator == "NOT":
+            result = postings[0].copy()
+            for posting in postings[1:]:
+                result -= posting
+
         else:
-            raise ValueError("Operator must be AND or OR")
+            raise ValueError("Operator must be AND, OR, or NOT")
 
         return self._format_results(result)
 
