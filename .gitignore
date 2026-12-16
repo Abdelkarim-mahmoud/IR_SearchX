@@ -1,0 +1,45 @@
+# Allow selected runtime data
+data/
+!data/
+data/*
+!data/processed/
+data/processed/*
+!data/processed/ir_searchx_corpus.json
+
+# Allow selected runtime indexes
+indexes/
+!indexes/
+indexes/*
+!indexes/inverted_index.pkl
+!indexes/doc_dictionary.pkl
+!indexes/positional_index.pkl
+!indexes/kgram_index.pkl
+!indexes/tfidf_matrix.npz
+!indexes/tfidf_vectorizer.pkl
+!indexes/bm25_index.pkl
+!indexes/document_embeddings.npy
+!indexes/faiss_semantic.index
+!indexes/rag_chunks.json
+!indexes/rag_chunk_embeddings.npy
+!indexes/rag_chunk_faiss.index
+
+# Python cache
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Virtual environments
+venv/
+.venv/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Generated reports
+reports/
