@@ -745,6 +745,83 @@ div[data-testid="stForm"]:has(.qx-header-search-marker) [data-testid="stLayoutWr
   font-weight: 600;
 }
 
+/* RAG Dedicated Question Search Box */
+div[data-testid="stForm"]:has(.qx-rag-search-marker) {
+  background: linear-gradient(180deg, #FAFCFF 0%, #F4F8FF 100%) !important;
+  border: 1px solid #E2E8F0 !important;
+  border-radius: 16px !important;
+  padding: 0.95rem 1.1rem 1rem !important;
+  max-width: 780px !important;
+  margin: 0.25rem 0 1.15rem !important;
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.04) !important;
+}
+.qx-rag-box-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1F2937;
+  margin-bottom: 0.55rem;
+}
+div[data-testid="stForm"]:has(.qx-rag-search-marker) [data-testid="stLayoutWrapper"]:has(.qx-rag-pill-marker) > div {
+  background: #FFFFFF;
+  border: 1px solid #DCE3EC;
+  border-radius: 9999px;
+  padding: 3px 6px 3px 14px;
+  min-height: 46px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+}
+div[data-testid="stForm"]:has(.qx-rag-search-marker) [data-testid="stLayoutWrapper"]:has(.qx-rag-pill-marker) > div:focus-within {
+  border-color: #93C5FD;
+  box-shadow: 0 3px 14px rgba(11, 99, 246, 0.1);
+}
+div[data-testid="stForm"]:has(.qx-rag-search-marker) [data-testid="stTextInput"] > div > div {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding-left: 0 !important;
+}
+div[data-testid="stForm"]:has(.qx-rag-search-marker) [data-testid="stTextInput"] input {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  font-size: 14.8px !important;
+  color: var(--qx-text) !important;
+  padding: 0.45rem 0.25rem !important;
+}
+div[data-testid="stForm"]:has(.qx-rag-search-marker) [data-testid="stTextInput"],
+div[data-testid="stForm"]:has(.qx-rag-search-marker) [data-testid="stElementContainer"] {
+  margin-bottom: 0 !important;
+}
+div[data-testid="stForm"]:has(.qx-rag-search-marker) [data-testid="stMarkdownContainer"],
+div[data-testid="stForm"]:has(.qx-rag-search-marker) [data-testid="stMarkdownContainer"] p {
+  display: flex !important;
+  align-items: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+}
+div[data-testid="stForm"]:has(.qx-rag-search-marker) div[data-testid="stFormSubmitButton"] button {
+  background: var(--qx-blue) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--qx-blue) !important;
+  border-radius: 9999px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 1.15rem !important;
+  font-size: 13.8px !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 2px 8px rgba(11, 99, 246, 0.2) !important;
+}
+div[data-testid="stForm"]:has(.qx-rag-search-marker) div[data-testid="stFormSubmitButton"] button:hover {
+  background: var(--qx-blue-hover) !important;
+  border-color: var(--qx-blue-hover) !important;
+}
+
 /* RAG Answer Card */
 .qx-rag-card {
   max-width: 780px;

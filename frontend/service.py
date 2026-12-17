@@ -70,9 +70,8 @@ def clean_text(value) -> str:
 
 
 def compact_html(raw: str) -> str:
-    """Collapse newlines and indentation so CommonMark never splits HTML blocks into code/text."""
-    collapsed = " ".join(line.strip() for line in raw.splitlines() if line.strip())
-    return re.sub(r">\s+<", "><", collapsed).strip()
+    """Collapse newlines and indentation into single spaces without merging inline tags."""
+    return " ".join(line.strip() for line in raw.splitlines() if line.strip()).strip()
 
 
 @st.cache_data(show_spinner=False)

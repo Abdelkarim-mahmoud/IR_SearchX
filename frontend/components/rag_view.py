@@ -1,8 +1,8 @@
-"""RAG Question Answering view matching the reference RAG screenshot."""
+"""RAG Question Answering view with dedicated question search box and cited sources."""
 
 import streamlit as st
 
-from icons import source_badge_icon_svg, sparkle_icon_svg
+from icons import search_icon_svg, source_badge_icon_svg, sparkle_icon_svg
 from service import (
     clean_text,
     compact_html,
@@ -22,6 +22,8 @@ def _execute_and_store_rag(service, question: str) -> None:
             )
         st.session_state.rag_output = output
         st.session_state.rag_query = question
+        st.session_state.search_query = question
+        st.session_state._rag_synced_query = question
         st.session_state.rag_elapsed = elapsed
         st.session_state.rag_error = None
     except Exception as exc:
@@ -30,30 +32,73 @@ def _execute_and_store_rag(service, question: str) -> None:
         st.session_state.rag_error = str(exc)
 
 
-def render_rag_view(service, doc_lookup: dict) -> None:
-    """Render the Answer (RAG) card and cited Sources section."""
+def _render_rag_search_box(service) -> None:
+    """Render a dedicated question input box right inside the RAG tab."""
     current_query = st.session_state.get("search_query", "").strip()
-    rag_query = st.session_state.get("rag_query", "").strip()
+    if current_query and st.session_state.get("_rag_synced_query") != current_query:
+        st.session_state.rag_question_input = current_query
+        st.session_state._rag_synced_query = current_query
+    elif "rag_question_input" not in st.session_state:
+        st.session_state.rag_question_input = ""
+
+    with st.form("rag_question_form", clear_on_submit=False):
+        st.markdown(
+            compact_html(
+                f"""
+                <span class="qx-rag-search-marker"></span>
+                <div class="qx-rag-box-heading">
+                  {sparkle_icon_svg("#0B63F6", 16)}
+                  <span>Ask a question across the document collection</span>
+                </div>
+                """
+            ),
+            unsafe_allow_html=True,
+        )
+        with st.container(horizontal=True, vertical_alignment="center", wrap=False, gap="small"):
+            st.markdown(
+                f'<span class="qx-rag-pill-marker"></span>'
+                f'<div class="qx-pill-icon">{search_icon_svg("#0B63F6", 18)}</div>',
+                unsafe_allow_html=True,
+                width="content",
+            )
+            question_val = st.text_input(
+                "Ask a question",
+                key="rag_question_input",
+                placeholder="e.g., Explain what is dropout in deep learning?",
+                label_visibility="collapsed",
+            )
+            submitted = st.form_submit_button(
+                "Ask with RAG",
+                icon=":material/auto_awesome:",
+                type="primary",
+            )
+
+    if submitted:
+        cleaned = (question_val or "").strip()
+        if not cleaned:
+            st.warning("Enter a question first to generate an answer.")
+        else:
+            _execute_and_store_rag(service, cleaned)
+            st.rerun()
+
+
+def render_rag_view(service, doc_lookup: dict) -> None:
+    """Render the dedicated RAG search box, Answer (RAG) card, and cited Sources."""
+    _render_rag_search_box(service)
+
     rag_output = st.session_state.get("rag_output")
     rag_error = st.session_state.get("rag_error")
-
-    if current_query and current_query != rag_query and not rag_error:
-        st.info(f'Ready to answer: **"{current_query}"** using Retrieval-Augmented Generation.')
-        if st.button("Generate Answer (RAG)", icon=":material/auto_awesome:", key="trigger_rag_for_current", type="primary"):
-            _execute_and_store_rag(service, current_query)
-            st.rerun()
-        if not rag_output:
-            return
+    rag_query = st.session_state.get("rag_query", "").strip()
 
     if rag_error:
         st.error(rag_error)
-        if current_query and st.button("Retry RAG Answer", key="retry_rag_btn"):
-            _execute_and_store_rag(service, current_query)
+        if rag_query and st.button("Retry RAG Answer", key="retry_rag_btn"):
+            _execute_and_store_rag(service, rag_query)
             st.rerun()
         return
 
     if not rag_output:
-        st.info("Type a question in the search bar above and press Enter (or click search) to get an Answer (RAG).")
+        st.info("Type your question above and click Ask with RAG (or press Enter) to get a cited answer.")
         return
 
     answer_html = format_rag_answer_html(rag_output.get("answer", ""))
