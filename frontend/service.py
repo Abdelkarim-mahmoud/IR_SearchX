@@ -75,19 +75,41 @@ def compact_html(raw: str) -> str:
     return re.sub(r">\s+<", "><", collapsed).strip()
 
 
+@st.cache_data(show_spinner=False)
+def get_suggest_vocab(_resources: dict, max_words: int = 25000) -> list[str]:
+    """Build a frequency-sorted list of clean word tokens from the inverted index."""
+    inverted = _resources.get("inverted_index", {})
+    clean = [
+        (word, len(postings))
+        for word, postings in inverted.items()
+        if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{1,28}", word)
+    ]
+    clean.sort(key=lambda item: (-item[1], len(item[0]), item[0]))
+    return [word for word, _ in clean[:max_words]]
+
+
 def get_suggestions(query: str, resources: dict, limit: int = 6) -> list[str]:
-    """Return quick prefix-based term or title suggestions from the corpus."""
-    cleaned = query.strip().lower()
-    if not cleaned:
+    """Return word-based auto-suggestions from the inverted index sorted by document frequency."""
+    raw = query or ""
+    if not raw.strip():
         return []
-    suggestions = {
-        word for word in resources.get("inverted_index", {}) if word.startswith(cleaned)
-    }
-    for doc in resources.get("corpus", []):
-        title = doc.get("title", "").strip()
-        if title and title.lower().startswith(cleaned):
-            suggestions.add(title)
-    return sorted(suggestions, key=lambda item: (len(item), item))[:limit]
+
+    parts = raw.strip().lower().split()
+    prefix_words = " ".join(parts[:-1])
+    last_word = parts[-1]
+    inverted = resources.get("inverted_index", {})
+
+    matches = [
+        (word, len(postings))
+        for word, postings in inverted.items()
+        if word.startswith(last_word) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{1,28}", word)
+    ]
+    matches.sort(key=lambda item: (-item[1], len(item[0]), item[0]))
+
+    suggestions = []
+    for word, _ in matches[:limit]:
+        suggestions.append(f"{prefix_words} {word}".strip() if prefix_words else word)
+    return suggestions
 
 
 def highlighted_snippet(content: str, query: str, limit: int = 280) -> str:
@@ -165,6 +187,17 @@ def format_rag_answer_html(answer: str) -> str:
         r'<span class="qx-citation-pill">Source \1</span>',
         escaped,
     )
+
+
+def retrieve_related_chunks(service, query: str, top_k: int = 5) -> list[dict]:
+    """Retrieve semantic RAG chunks related to the searched query without calling an LLM."""
+    cleaned = query.strip()
+    if not cleaned:
+        return []
+    try:
+        return service.rag.retrieve(cleaned, top_k=int(top_k))
+    except Exception:
+        return []
 
 
 def run_document_search(service, query: str, method: str, top_k: int, operator: str):

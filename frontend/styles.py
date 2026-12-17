@@ -283,29 +283,60 @@ button[data-testid="stBaseButton-tertiary"]:hover {
   color: var(--qx-blue) !important;
 }
 
-/* Unified Home Pill Search Bar */
-div[data-testid="stForm"]:has(.qx-home-search-marker) {
-  background: transparent !important;
-  border: none !important;
-  padding: 0 !important;
-  max-width: 650px !important;
-  margin: 0 auto !important;
+/* Allow live Auto-Suggest dropdown from v2 component to float above siblings */
+[data-testid="stBidiComponent"],
+[data-testid="stElementContainer"]:has([data-testid="stBidiComponent"]),
+[data-testid="stLayoutWrapper"]:has([data-testid="stBidiComponent"]) {
+  overflow: visible !important;
+  position: relative;
+  z-index: 40;
 }
 
-div[data-testid="stForm"]:has(.qx-home-search-marker) [data-testid="stLayoutWrapper"]:has(.qx-pill-marker) > div {
+/* Unified Home Pill Search Bar (keyed container outside form for live auto-suggest) */
+.st-key-qx_home_pill {
+  max-width: 650px !important;
+  margin: 0 auto !important;
   background: #FFFFFF;
   border: 1px solid #DCE3EC;
   border-radius: 9999px;
   padding: 4px 16px;
+  min-height: 48px;
   box-shadow: 0 3px 14px rgba(15, 23, 42, 0.06);
   transition: box-shadow 0.18s ease, border-color 0.18s ease;
-  align-items: center !important;
-  flex-wrap: nowrap !important;
 }
-div[data-testid="stForm"]:has(.qx-home-search-marker) [data-testid="stLayoutWrapper"]:has(.qx-pill-marker) > div:hover,
-div[data-testid="stForm"]:has(.qx-home-search-marker) [data-testid="stLayoutWrapper"]:has(.qx-pill-marker) > div:focus-within {
+.st-key-qx_home_pill:hover,
+.st-key-qx_home_pill:focus-within {
   border-color: #CBD5E1;
   box-shadow: 0 5px 20px rgba(15, 23, 42, 0.09);
+}
+.st-key-qx_home_pill [data-testid="stTextInput"] > div > div {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding-left: 0 !important;
+}
+.st-key-qx_home_pill [data-testid="stTextInput"] input {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  font-size: 15px !important;
+  color: var(--qx-text) !important;
+  padding: 0.5rem 0.25rem !important;
+}
+.st-key-qx_home_pill [data-testid="stTextInput"] input::placeholder {
+  color: #6B7280 !important;
+}
+.st-key-qx_home_pill [data-testid="stTextInput"],
+.st-key-qx_home_pill [data-testid="stElementContainer"] {
+  margin-bottom: 0 !important;
+}
+.st-key-qx_home_pill [data-testid="stMarkdownContainer"],
+.st-key-qx_home_pill [data-testid="stMarkdownContainer"] p {
+  display: flex !important;
+  align-items: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1 !important;
 }
 
 /* Unified Results Header Pill Search Bar */
@@ -400,64 +431,75 @@ div[data-testid="stForm"]:has(.qx-header-search-marker) [data-testid="stLayoutWr
 }
 
 /* Home CTA Buttons (Search & Ask with RAG) */
-div[data-testid="stForm"]:has(.qx-home-search-marker) [data-testid="stLayoutWrapper"]:has(.qx-cta-marker) > div {
-  margin-top: 1.35rem !important;
-  justify-content: center !important;
-  gap: 0.9rem !important;
+.st-key-qx_home_ctas {
+  max-width: 420px !important;
+  margin: 1.25rem auto 0 !important;
 }
-div[data-testid="stForm"]:has(.qx-home-search-marker) div[data-testid="stFormSubmitButton"] button {
+.st-key-qx_home_ctas button {
   border-radius: 9999px !important;
   font-size: 14.5px !important;
   font-weight: 500 !important;
   height: 44px !important;
-  min-width: 142px !important;
+  min-width: 148px !important;
   padding: 0 1.45rem !important;
   transition: all 0.16s ease !important;
   white-space: nowrap !important;
 }
-
-/* Primary Blue Search CTA */
-div[data-testid="stForm"]:has(.qx-home-search-marker) div[data-testid="stFormSubmitButton"]:has(button[kind="primaryFormSubmit"]) button,
-div[data-testid="stForm"]:has(.qx-home-search-marker) button[kind="primaryFormSubmit"] {
+.st-key-qx_home_ctas button[data-testid="stBaseButton-primary"] {
   background: var(--qx-blue) !important;
   color: #FFFFFF !important;
   border: 1px solid var(--qx-blue) !important;
   box-shadow: 0 4px 12px rgba(11, 99, 246, 0.24) !important;
 }
-div[data-testid="stForm"]:has(.qx-home-search-marker) button[kind="primaryFormSubmit"]:hover {
+.st-key-qx_home_ctas button[data-testid="stBaseButton-primary"]:hover {
   background: var(--qx-blue-hover) !important;
   border-color: var(--qx-blue-hover) !important;
   transform: translateY(-1px);
 }
-
-/* Secondary Ice-Gray Ask with RAG CTA */
-div[data-testid="stForm"]:has(.qx-home-search-marker) button[kind="secondaryFormSubmit"] {
+.st-key-qx_home_ctas button[data-testid="stBaseButton-secondary"] {
   background: #F4F7FC !important;
   color: #1F2937 !important;
   border: 1px solid #E2E8F0 !important;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
 }
-div[data-testid="stForm"]:has(.qx-home-search-marker) button[kind="secondaryFormSubmit"]:hover {
+.st-key-qx_home_ctas button[data-testid="stBaseButton-secondary"]:hover {
   background: #EAF1FC !important;
   border-color: #CBD5E1 !important;
   color: var(--qx-text) !important;
 }
-div[data-testid="stForm"]:has(.qx-home-search-marker) button[kind="secondaryFormSubmit"] span[data-testid="stIconMaterial"] {
+.st-key-qx_home_ctas button[data-testid="stBaseButton-secondary"] span[data-testid="stIconMaterial"] {
   color: var(--qx-blue) !important;
 }
 
-/* Autocomplete suggestion chips */
-[data-testid="stLayoutWrapper"]:has(.qx-suggestions-marker) .stButton > button {
+/* Auto-Suggest suggestion chips */
+.st-key-qx_home_suggestions {
+  max-width: 650px !important;
+  margin: 0.75rem auto 0 !important;
+}
+.st-key-qx_results_suggestions {
+  max-width: 760px !important;
+  margin: 0.1rem 0 0.7rem !important;
+}
+.qx-suggest-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6B7280;
+  margin-bottom: 0.25rem;
+}
+.st-key-qx_home_suggestions .stButton > button,
+.st-key-qx_results_suggestions .stButton > button {
   background: #F8FAFC !important;
   border: 1px solid #E2E8F0 !important;
   border-radius: 999px !important;
   color: #374151 !important;
-  font-size: 13px !important;
+  font-size: 12.8px !important;
   padding: 0.28rem 0.85rem !important;
   min-height: 32px !important;
+  height: 32px !important;
   white-space: nowrap !important;
 }
-[data-testid="stLayoutWrapper"]:has(.qx-suggestions-marker) .stButton > button:hover {
+.st-key-qx_home_suggestions .stButton > button:hover,
+.st-key-qx_results_suggestions .stButton > button:hover {
   background: #EFF6FF !important;
   border-color: #BFDBFE !important;
   color: var(--qx-blue) !important;
@@ -616,6 +658,91 @@ div[data-testid="stForm"]:has(.qx-home-search-marker) button[kind="secondaryForm
   color: #9CA3AF;
   font-size: 12px;
   margin-left: 6px;
+}
+
+/* Related Chunks Panel alongside Search Results */
+.qx-chunks-panel {
+  background: linear-gradient(180deg, #FAFCFF 0%, #FFFFFF 100%);
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.04);
+}
+.qx-chunks-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid #E5E7EB;
+}
+.qx-chunks-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--qx-text);
+}
+.qx-chunks-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--qx-blue);
+  background: #EFF6FF;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.qx-chunk-card {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid #EEF2F6;
+}
+.qx-chunk-card:last-child {
+  border-bottom: none;
+  padding-bottom: 0.1rem;
+}
+.qx-chunk-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.qx-chunk-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+.qx-chunk-score {
+  font-size: 11.5px;
+  color: #6B7280;
+  background: #F3F4F6;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.qx-chunk-doc-title {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--qx-link) !important;
+  text-decoration: none !important;
+  margin-bottom: 4px;
+  line-height: 1.35;
+}
+.qx-chunk-doc-title:hover {
+  text-decoration: underline !important;
+}
+.qx-chunk-text {
+  font-size: 12.8px;
+  line-height: 1.52;
+  color: #4B5563;
+}
+.qx-chunk-text strong {
+  color: #111827;
+  font-weight: 600;
 }
 
 /* RAG Answer Card */
