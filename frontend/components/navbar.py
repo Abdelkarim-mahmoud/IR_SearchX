@@ -11,6 +11,7 @@ from icons import (
 from service import (
     METHOD_LABELS,
     SEARCH_METHODS,
+    execute_search_bundle,
     get_suggest_vocab,
     get_suggestions,
     retrieve_related_chunks,
@@ -46,7 +47,7 @@ def render_search_controls(service=None, auto_refresh: bool = False, centered: b
         if not query:
             return
         try:
-            results, elapsed = run_document_search(
+            results, chunks, elapsed = execute_search_bundle(
                 service,
                 query,
                 method=st.session_state.get("search_method", "hybrid"),
@@ -54,11 +55,7 @@ def render_search_controls(service=None, auto_refresh: bool = False, centered: b
                 operator=st.session_state.get("boolean_operator", "AND"),
             )
             st.session_state.search_results = results
-            st.session_state.search_chunks = retrieve_related_chunks(
-                service,
-                query,
-                result_count=len(results),
-            )
+            st.session_state.search_chunks = chunks
             st.session_state.search_elapsed = elapsed
             st.session_state.search_error = None
         except Exception as exc:
@@ -147,56 +144,57 @@ def render_results_header(resources: dict) -> tuple[str, bool, bool]:
     query_val = st.session_state.get("search_query", "")
     vocab = get_suggest_vocab(resources)
 
-    with st.container(
-        horizontal=True,
-        horizontal_alignment="distribute",
-        vertical_alignment="center",
-        wrap=False,
-        gap="medium",
-    ):
-        # Brand cluster (two-tone QueryX logo + transparent clickable overlay back to Home)
-        with st.container(key="qx_nav_brand_wrap", width="content"):
-            st.markdown(
-                '<span class="qx-header-bar"></span>' + brand_html(large=False),
-                unsafe_allow_html=True,
-                width="content",
-            )
-            if st.button("QueryX", key="brand_to_home", type="tertiary", help="Back to Home", wrap=False):
-                st.session_state.page_mode = "home"
-                st.rerun()
-
-        # Center Pill Search Bar with Live Word Auto-Suggest
-        with st.container(width="stretch", vertical_alignment="center"):
-            box = render_search_box(
-                key="header_search_box",
-                mode="header",
-                vocab=vocab,
-                initial_query=query_val,
-            )
-            submit_payload = box.get("submit") if box else None
-            if isinstance(submit_payload, dict) and submit_payload.get("ts") != st.session_state.get("_last_header_submit_ts"):
-                st.session_state._last_header_submit_ts = submit_payload.get("ts")
-                query_val = str(submit_payload.get("query") or "")
-                submitted = True
-            clear_payload = box.get("cleared") if box else None
-            if isinstance(clear_payload, dict) and clear_payload.get("ts") != st.session_state.get("_last_header_clear_ts"):
-                st.session_state._last_header_clear_ts = clear_payload.get("ts")
-                cleared = True
-
-        # Right Actions Cluster
+    with st.container(key="qx_results_header"):
         with st.container(
             horizontal=True,
-            width="content",
+            horizontal_alignment="distribute",
             vertical_alignment="center",
             wrap=False,
-            gap="small",
+            gap="medium",
         ):
-            render_settings_popover()
-            st.markdown(
-                f'<div style="display:flex;align-items:center;">{avatar_svg(32)}</div>',
-                unsafe_allow_html=True,
+            # Brand cluster (two-tone QueryX logo + transparent clickable overlay back to Home)
+            with st.container(key="qx_nav_brand_wrap", width="content"):
+                st.markdown(
+                    '<span class="qx-header-bar"></span>' + brand_html(large=False),
+                    unsafe_allow_html=True,
+                    width="content",
+                )
+                if st.button("QueryX", key="brand_to_home", type="tertiary", help="Back to Home", wrap=False):
+                    st.session_state.page_mode = "home"
+                    st.rerun()
+
+            # Center Pill Search Bar with Live Word Auto-Suggest
+            with st.container(width="stretch", vertical_alignment="center"):
+                box = render_search_box(
+                    key="header_search_box",
+                    mode="header",
+                    vocab=vocab,
+                    initial_query=query_val,
+                )
+                submit_payload = box.get("submit") if box else None
+                if isinstance(submit_payload, dict) and submit_payload.get("ts") != st.session_state.get("_last_header_submit_ts"):
+                    st.session_state._last_header_submit_ts = submit_payload.get("ts")
+                    query_val = str(submit_payload.get("query") or "")
+                    submitted = True
+                clear_payload = box.get("cleared") if box else None
+                if isinstance(clear_payload, dict) and clear_payload.get("ts") != st.session_state.get("_last_header_clear_ts"):
+                    st.session_state._last_header_clear_ts = clear_payload.get("ts")
+                    cleared = True
+
+            # Right Actions Cluster
+            with st.container(
+                horizontal=True,
                 width="content",
-            )
+                vertical_alignment="center",
+                wrap=False,
+                gap="small",
+            ):
+                render_settings_popover()
+                st.markdown(
+                    f'<div style="display:flex;align-items:center;line-height:0;overflow:hidden;">{avatar_svg(32)}</div>',
+                    unsafe_allow_html=True,
+                    width="content",
+                )
 
     return query_val, submitted, cleared
 

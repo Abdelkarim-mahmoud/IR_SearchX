@@ -133,6 +133,8 @@ section.main > div,
   height: 100% !important;
   min-height: 34px !important;
   opacity: 0 !important;
+  color: transparent !important;
+  font-size: 0 !important;
   cursor: pointer !important;
   padding: 0 !important;
   border: none !important;
@@ -151,10 +153,23 @@ section.main > div,
 }
 
 /* Fixed Flex Header Bar (Home Navbar & Results Header) */
+.st-key-qx_results_header,
+.st-key-qx_results_header > div,
+.st-key-qx_results_header [data-testid="stLayoutWrapper"],
+.st-key-qx_results_header [data-testid="stLayoutWrapper"] > div,
+.st-key-qx_results_header [data-testid="stElementContainer"],
+.st-key-qx_results_header [data-testid="stMarkdownContainer"],
 .stHorizontalBlock:has(.qx-header-bar),
 [data-testid="stLayoutWrapper"]:has(.qx-header-bar) > div {
   align-items: center !important;
   flex-wrap: nowrap !important;
+  overflow: visible !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+  scrollbar-width: none !important;
+}
+.st-key-qx_results_header ::-webkit-scrollbar {
+  display: none !important;
 }
 
 /* Strip stray margins inside header markdown wrappers for exact vertical centering */

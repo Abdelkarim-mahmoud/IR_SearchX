@@ -13,9 +13,8 @@ from icons import (
 )
 from service import (
     compact_html,
+    execute_search_bundle,
     get_suggest_vocab,
-    retrieve_related_chunks,
-    run_document_search,
     run_rag_query,
 )
 
@@ -110,17 +109,12 @@ def render_home_view(service, resources: dict) -> None:
                 st.warning("Enter a query to search the document collection.")
             else:
                 try:
-                    results, elapsed = run_document_search(
+                    results, chunks, elapsed = execute_search_bundle(
                         service,
                         cleaned,
                         method=st.session_state.get("search_method", "hybrid"),
                         top_k=st.session_state.get("result_count", 10),
                         operator=st.session_state.get("boolean_operator", "AND"),
-                    )
-                    chunks = retrieve_related_chunks(
-                        service,
-                        cleaned,
-                        result_count=len(results),
                     )
                     st.session_state.search_query = cleaned
                     st.session_state.search_results = results

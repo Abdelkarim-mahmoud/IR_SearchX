@@ -20,9 +20,8 @@ from components.navbar import (
 from components.rag_view import render_rag_view
 from components.results_view import render_results_view
 from service import (
+    execute_search_bundle,
     initialize_system,
-    retrieve_related_chunks,
-    run_document_search,
     run_rag_query,
 )
 from styles import apply_theme
@@ -79,17 +78,12 @@ def _handle_results_submission(service, query_text: str, active_tab: str) -> Non
             st.rerun()
     else:
         try:
-            results, elapsed = run_document_search(
+            results, chunks, elapsed = execute_search_bundle(
                 service,
                 cleaned,
                 method=st.session_state.get("search_method", "hybrid"),
                 top_k=st.session_state.get("result_count", 10),
                 operator=st.session_state.get("boolean_operator", "AND"),
-            )
-            chunks = retrieve_related_chunks(
-                service,
-                cleaned,
-                result_count=len(results),
             )
             st.session_state.search_results = results
             st.session_state.search_chunks = chunks

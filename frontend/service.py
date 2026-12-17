@@ -106,7 +106,7 @@ def compact_html(raw: str) -> str:
 
 
 @st.cache_data(show_spinner=False)
-def get_suggest_vocab(_resources: dict, max_words: int = 25000) -> list[str]:
+def get_suggest_vocab(_resources: dict, max_words: int = 8000) -> list[str]:
     """Build a frequency-sorted vocabulary of English & Arabic terms extracted from the data."""
     inverted = _resources.get("inverted_index", {})
 
@@ -360,21 +360,88 @@ def retrieve_related_chunks(
     return relevant[:10]
 
 
-def run_document_search(service, query: str, method: str, top_k: int, operator: str):
-    """Execute document search, over-fetch to preserve Number of Results after gating, and measure time."""
-    started = time.perf_counter()
-    target_k = max(1, int(top_k))
-    fetch_k = target_k if method in ("boolean", "phrase", "wildcard") else min(max(target_k * 2, 20), 60)
-
-    raw_results = service.search(
-        query.strip(),
+@st.cache_data(show_spinner=False, max_entries=64)
+def _cached_search_bundle(
+    _service,
+    cleaned_query: str,
+    method: str,
+    target_k: int,
+    operator: str,
+) -> tuple[list[dict], list[dict]]:
+    """Run search + chunk retrieval with a single batched CrossEncoder pass and cache results."""
+    fetch_k = target_k if method in ("boolean", "phrase", "wildcard") else min(max(target_k + 4, 12), 24)
+    raw_results = _service.search(
+        cleaned_query,
         method=method,
         top_k=fetch_k,
         operator=operator,
     )
-    results = filter_relevant_documents(service, query, raw_results, method, top_k=target_k)
+
+    try:
+        chunk_candidates = _service.rag.retrieve(cleaned_query, top_k=8)
+    except Exception:
+        chunk_candidates = []
+
+    if method in ("boolean", "phrase", "wildcard"):
+        docs = raw_results[:target_k]
+        chunks = retrieve_related_chunks(_service, cleaned_query, result_count=len(docs))
+        return docs, chunks
+
+    doc_texts = [
+        f"{item.get('title') or ''}. {(item.get('content') or '')[:240]}"
+        for item in raw_results
+    ]
+    chunk_texts = [
+        f"{c.get('title') or ''}. {(c.get('text') or '')[:240]}"
+        for c in chunk_candidates
+    ]
+
+    all_scores = _rerank_scores(_service, cleaned_query, doc_texts + chunk_texts)
+    doc_scores = all_scores[: len(doc_texts)]
+    chunk_scores = all_scores[len(doc_texts) :]
+
+    if not doc_scores or max(doc_scores) < _MIN_QUERY_MAX_RERANK_SCORE:
+        docs = []
+    else:
+        docs = [
+            item
+            for item, score in zip(raw_results, doc_scores)
+            if score >= _MIN_ITEM_RERANK_SCORE
+        ][:target_k]
+
+    if not chunk_scores or max(chunk_scores) < _MIN_QUERY_MAX_RERANK_SCORE:
+        chunks = []
+    else:
+        sorted_pairs = sorted(zip(chunk_candidates, chunk_scores), key=lambda pair: pair[1], reverse=True)
+        strong = [c for c, s in sorted_pairs if s >= 0.0]
+        relevant_chunks = strong if len(strong) >= 2 else [c for c, s in sorted_pairs if s >= _MIN_CHUNK_RERANK_SCORE]
+        cap = max(2, min(len(docs), 10)) if docs else 4
+        chunks = relevant_chunks[:cap]
+
+    return docs, chunks
+
+
+def execute_search_bundle(
+    service,
+    query: str,
+    method: str,
+    top_k: int,
+    operator: str,
+) -> tuple[list[dict], list[dict], float]:
+    """Fast single-pass search + related chunks execution with wall-clock timing."""
+    started = time.perf_counter()
+    cleaned = query.strip()
+    if not cleaned:
+        return [], [], 0.0
+    docs, chunks = _cached_search_bundle(service, cleaned, method, max(1, int(top_k)), operator)
     elapsed = time.perf_counter() - started
-    return results, elapsed
+    return docs, chunks, elapsed
+
+
+def run_document_search(service, query: str, method: str, top_k: int, operator: str):
+    """Execute document search, over-fetch to preserve Number of Results after gating, and measure time."""
+    docs, _, elapsed = execute_search_bundle(service, query, method, top_k, operator)
+    return docs, elapsed
 
 
 def resolve_groq_api_key() -> str | None:

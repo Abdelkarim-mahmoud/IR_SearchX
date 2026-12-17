@@ -18,6 +18,8 @@ def _render_chunks_panel(chunks: list[dict], query: str, doc_lookup: dict) -> No
     if not chunks:
         return
 
+    chunk_count = len(chunks)
+
     chunk_cards = []
     for chunk in chunks:
         title = clean_text(chunk.get("title") or "Untitled Source")
@@ -54,7 +56,7 @@ def _render_chunks_panel(chunks: list[dict], query: str, doc_lookup: dict) -> No
             <aside class="qx-chunks-panel" aria-label="Related Chunks">
               <div class="qx-chunks-heading">
                 <span class="qx-chunks-title">{sparkle_icon_svg("#0B63F6", 17)} Related Chunks</span>
-                <span class="qx-chunks-count">{len(chunks)}</span>
+                <span class="qx-chunks-count">{chunk_count:,}</span>
               </div>
               {"".join(chunk_cards)}
             </aside>
@@ -75,13 +77,14 @@ def render_results_view(
     """Render search metadata, document result cards, and related chunks alongside."""
     method_label = METHOD_LABELS.get(method, "Hybrid Search")
     time_str = f" ({elapsed:.2f} seconds)" if isinstance(elapsed, (int, float)) else ""
+    result_count = len(results)
 
     st.markdown(
         compact_html(
             f"""
             <div class="qx-results-wrap">
               <div class="qx-results-meta">
-                <span>About {len(results):,} results{clean_text(time_str)}</span>
+                <span>About {result_count:,} results{clean_text(time_str)}</span>
                 <span class="qx-method-chip">{clean_text(method_label)}</span>
               </div>
             </div>
