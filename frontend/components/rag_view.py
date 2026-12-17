@@ -143,6 +143,13 @@ def render_rag_view(service, doc_lookup: dict) -> None:
                 )
             )
 
+    sources_section_html = ""
+    if sources:
+        sources_section_html = (
+            f'<div class="qx-rag-sources-header"><span>Sources ({len(sources)}) {chevron}</span></div>'
+            + "".join(source_rows_html)
+        )
+
     st.markdown(
         compact_html(
             f"""
@@ -154,10 +161,7 @@ def render_rag_view(service, doc_lookup: dict) -> None:
                 </div>
                 <div class="qx-rag-answer">{answer_html}</div>
               </div>
-              <div class="qx-rag-sources-header">
-                <span>Sources ({len(sources)}) {chevron}</span>
-              </div>
-              {"".join(source_rows_html)}
+              {sources_section_html}
             </div>
             """
         ),

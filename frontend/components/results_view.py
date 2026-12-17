@@ -96,7 +96,7 @@ def render_results_view(
 
     if not results and not chunks:
         st.info(
-            "No matching documents found. Try adjusting your query or changing the search method."
+            "No matching sources or documents were found for your query in the collection."
         )
         return
 

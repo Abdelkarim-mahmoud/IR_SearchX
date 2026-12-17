@@ -188,26 +188,93 @@ def format_rag_answer_html(answer: str) -> str:
     )
 
 
+_MIN_QUERY_MAX_RERANK_SCORE = 0.0
+_MIN_ITEM_RERANK_SCORE = -1.0
+_MIN_CHUNK_RERANK_SCORE = -0.5
+
+_NO_ANSWER_PHRASES = (
+    "does not contain enough information",
+    "does not contain information",
+    "information is insufficient",
+    "insufficient information",
+    "could not find relevant information",
+    "no relevant information",
+    "not mentioned in the provided context",
+    "not provided in the context",
+    "لا يحتوي السياق",
+    "المعلومات غير كافية",
+    "لا توجد معلومات كافية",
+)
+
+
+def _rerank_scores(service, query: str, texts: list[str]) -> list[float]:
+    if not texts:
+        return []
+    pairs = [(query, text) for text in texts]
+    raw_scores = service.reranker.model.predict(pairs)
+    return [float(score) for score in raw_scores]
+
+
+def filter_relevant_documents(service, query: str, results: list[dict], method: str) -> list[dict]:
+    """Drop all results when the query is absent/unrelated to the corpus."""
+    if not results:
+        return []
+    if method in ("boolean", "phrase", "wildcard"):
+        return results
+
+    texts = [
+        f"{item.get('title') or ''}. {(item.get('content') or '')[:600]}"
+        for item in results
+    ]
+    scores = _rerank_scores(service, query.strip(), texts)
+    if not scores or max(scores) < _MIN_QUERY_MAX_RERANK_SCORE:
+        return []
+
+    return [
+        item
+        for item, score in zip(results, scores)
+        if score >= _MIN_ITEM_RERANK_SCORE
+    ]
+
+
 def retrieve_related_chunks(service, query: str, top_k: int = 5) -> list[dict]:
-    """Retrieve semantic RAG chunks related to the searched query without calling an LLM."""
+    """Retrieve semantic RAG chunks and return [] if none are genuinely relevant."""
     cleaned = query.strip()
     if not cleaned:
         return []
     try:
-        return service.rag.retrieve(cleaned, top_k=int(top_k))
+        candidates = service.rag.retrieve(cleaned, top_k=max(int(top_k), 8))
     except Exception:
         return []
 
+    if not candidates:
+        return []
+
+    texts = [f"{c.get('title') or ''}. {c.get('text') or ''}" for c in candidates]
+    scores = _rerank_scores(service, cleaned, texts)
+    if not scores or max(scores) < _MIN_QUERY_MAX_RERANK_SCORE:
+        return []
+
+    relevant = [
+        chunk
+        for chunk, score in sorted(
+            zip(candidates, scores), key=lambda pair: pair[1], reverse=True
+        )
+        if score >= _MIN_CHUNK_RERANK_SCORE
+    ]
+    return relevant[: int(top_k)]
+
 
 def run_document_search(service, query: str, method: str, top_k: int, operator: str):
-    """Execute document search and measure wall-clock execution time."""
+    """Execute document search, enforce relevance gating, and measure time."""
     started = time.perf_counter()
-    results = service.search(
+    raw_results = service.search(
         query.strip(),
         method=method,
         top_k=int(top_k),
         operator=operator,
     )
+    results = filter_relevant_documents(service, query, raw_results, method)
     elapsed = time.perf_counter() - started
     return results, elapsed
 
@@ -223,8 +290,22 @@ def resolve_groq_api_key() -> str | None:
     return os.getenv("GROQ_API_KEY")
 
 
+def _answer_reports_missing_info(answer: str) -> bool:
+    lowered = (answer or "").lower()
+    return any(phrase in lowered for phrase in _NO_ANSWER_PHRASES)
+
+
 def run_rag_query(service, question: str, top_k: int):
-    """Execute RAG retrieval + Groq generation and return (output_dict, elapsed_seconds)."""
+    """Execute relevance-gated RAG retrieval + Groq generation."""
+    started = time.perf_counter()
+    relevant_chunks = retrieve_related_chunks(service, question, top_k=int(top_k))
+    if not relevant_chunks:
+        elapsed = time.perf_counter() - started
+        return {
+            "answer": "No relevant information was found for your question in the available sources.",
+            "sources": [],
+        }, elapsed
+
     api_key = resolve_groq_api_key()
     if not api_key:
         raise RuntimeError(
@@ -233,7 +314,10 @@ def run_rag_query(service, question: str, top_k: int):
     from groq import Groq
 
     client = Groq(api_key=api_key)
-    started = time.perf_counter()
-    output = service.ask(question.strip(), client, top_k=int(top_k))
+    answer = service.rag.generate_answer(question.strip(), relevant_chunks, client)
     elapsed = time.perf_counter() - started
-    return output, elapsed
+
+    if _answer_reports_missing_info(answer):
+        return {"answer": answer, "sources": []}, elapsed
+
+    return {"answer": answer, "sources": relevant_chunks}, elapsed
