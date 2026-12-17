@@ -51,7 +51,38 @@ BADGE_BY_SOURCE_TYPE = {
 }
 
 
-@st.cache_resource
+_ARABIC_CHAR_RE = re.compile(r"[\u0600-\u06FF]")
+_ARABIC_DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670]")
+
+_ARABIC_CORPUS_TOPICS: list[tuple[str, str]] = [
+    ("التعلم الآلي", "machine"),
+    ("التعلم العميق", "deep"),
+    ("الشبكات العصبية", "neural"),
+    ("التعلم المعزز", "reinforcement"),
+    ("معالجة اللغات الطبيعية", "nlp"),
+    ("استرجاع المعلومات", "retrieval"),
+    ("تحليل المشاعر", "sentiment"),
+    ("التصنيف", "classification"),
+    ("التعلم الخاضع للإشراف", "supervised"),
+    ("التعلم غير الخاضع للإشراف", "unsupervised"),
+    ("الشبكات العصبية الالتفافية", "cnn"),
+    ("تضمين الكلمات", "embeddings"),
+]
+
+
+def _normalize_arabic(text: str) -> str:
+    cleaned = _ARABIC_DIACRITICS_RE.sub("", text or "")
+    return (
+        cleaned.replace("أ", "ا")
+        .replace("إ", "ا")
+        .replace("آ", "ا")
+        .replace("ى", "ي")
+        .replace("ة", "ه")
+        .strip()
+    )
+
+
+@st.cache_resource(show_spinner=False)
 def initialize_system():
     """Load indexes and build SearchService once per Streamlit server process."""
     resources = load_resources()
@@ -76,37 +107,76 @@ def compact_html(raw: str) -> str:
 
 @st.cache_data(show_spinner=False)
 def get_suggest_vocab(_resources: dict, max_words: int = 25000) -> list[str]:
-    """Build a frequency-sorted list of clean word tokens from the inverted index."""
+    """Build a frequency-sorted vocabulary of English & Arabic terms extracted from the data."""
     inverted = _resources.get("inverted_index", {})
-    clean = [
-        (word, len(postings))
-        for word, postings in inverted.items()
-        if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{1,28}", word)
-    ]
-    clean.sort(key=lambda item: (-item[1], len(item[0]), item[0]))
-    return [word for word, _ in clean[:max_words]]
+
+    index_terms: list[tuple[str, int]] = []
+    for word, postings in inverted.items():
+        if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{1,28}", word):
+            index_terms.append((word, len(postings)))
+        elif re.fullmatch(r"[\u0600-\u06FF]{2,28}", word):
+            index_terms.append((word, len(postings)))
+
+    seen_words = {w for w, _ in index_terms}
+    arabic_freq: dict[str, int] = {}
+    for doc in _resources.get("corpus", []):
+        text = f"{doc.get('title', '')} {doc.get('content', '')[:1200]}"
+        if _ARABIC_CHAR_RE.search(text):
+            for tok in re.findall(r"[\u0600-\u06FF]{2,28}", text):
+                if tok not in seen_words:
+                    arabic_freq[tok] = arabic_freq.get(tok, 0) + 1
+    for tok, count in arabic_freq.items():
+        index_terms.append((tok, count))
+
+    for ar_phrase, corpus_key in _ARABIC_CORPUS_TOPICS:
+        if corpus_key in inverted and ar_phrase not in seen_words:
+            index_terms.append((ar_phrase, len(inverted[corpus_key])))
+            seen_words.add(ar_phrase)
+
+    index_terms.sort(key=lambda item: (-item[1], len(item[0]), item[0]))
+    return [word for word, _ in index_terms[:max_words]]
+
+
+def _arabic_matches_prefix(candidate: str, query_norm: str) -> bool:
+    cand_norm = _normalize_arabic(candidate)
+    if cand_norm.startswith(query_norm):
+        return True
+    stripped_cand = cand_norm[2:] if cand_norm.startswith("ال") else cand_norm
+    stripped_query = query_norm[2:] if query_norm.startswith("ال") else query_norm
+    if stripped_query and stripped_cand.startswith(stripped_query):
+        return True
+    return any(part.startswith(query_norm) for part in cand_norm.split())
 
 
 def get_suggestions(query: str, resources: dict, limit: int = 6) -> list[str]:
-    """Return word-based auto-suggestions from the inverted index sorted by document frequency."""
+    """Return bilingual (Arabic & English) word/topic auto-suggestions from the data."""
     raw = query or ""
     if not raw.strip():
         return []
 
+    vocab = get_suggest_vocab(resources)
+
+    if _ARABIC_CHAR_RE.search(raw):
+        query_norm = _normalize_arabic(raw)
+        matches = [
+            term
+            for term in vocab
+            if _ARABIC_CHAR_RE.search(term) and _arabic_matches_prefix(term, query_norm)
+        ]
+        return matches[:limit]
+
     parts = raw.strip().lower().split()
     prefix_words = " ".join(parts[:-1])
     last_word = parts[-1]
-    inverted = resources.get("inverted_index", {})
 
     matches = [
-        (word, len(postings))
-        for word, postings in inverted.items()
-        if word.startswith(last_word) and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{1,28}", word)
+        word
+        for word in vocab
+        if not _ARABIC_CHAR_RE.search(word) and word.startswith(last_word)
     ]
-    matches.sort(key=lambda item: (-item[1], len(item[0]), item[0]))
 
     suggestions = []
-    for word, _ in matches[:limit]:
+    for word in matches[:limit]:
         suggestions.append(f"{prefix_words} {word}".strip() if prefix_words else word)
     return suggestions
 
@@ -215,12 +285,19 @@ def _rerank_scores(service, query: str, texts: list[str]) -> list[float]:
     return [float(score) for score in raw_scores]
 
 
-def filter_relevant_documents(service, query: str, results: list[dict], method: str) -> list[dict]:
-    """Drop all results when the query is absent/unrelated to the corpus."""
+def filter_relevant_documents(
+    service,
+    query: str,
+    results: list[dict],
+    method: str,
+    top_k: int = 10,
+) -> list[dict]:
+    """Filter out unrelated results while honoring the requested Number of Results (top_k)."""
     if not results:
         return []
+    target_k = max(1, int(top_k))
     if method in ("boolean", "phrase", "wildcard"):
-        return results
+        return results[:target_k]
 
     texts = [
         f"{item.get('title') or ''}. {(item.get('content') or '')[:600]}"
@@ -230,20 +307,31 @@ def filter_relevant_documents(service, query: str, results: list[dict], method: 
     if not scores or max(scores) < _MIN_QUERY_MAX_RERANK_SCORE:
         return []
 
-    return [
+    relevant = [
         item
         for item, score in zip(results, scores)
         if score >= _MIN_ITEM_RERANK_SCORE
     ]
+    return relevant[:target_k]
 
 
-def retrieve_related_chunks(service, query: str, top_k: int = 5) -> list[dict]:
-    """Retrieve semantic RAG chunks and return [] if none are genuinely relevant."""
+def retrieve_related_chunks(
+    service,
+    query: str,
+    top_k: int | None = None,
+    result_count: int | None = None,
+) -> list[dict]:
+    """
+    Retrieve semantic chunks related to the query.
+    Returns a variable number of genuinely relevant chunks (not fixed to 5), or [] if unrelated.
+    """
     cleaned = query.strip()
     if not cleaned:
         return []
+
+    pool_k = 14 if top_k is None else max(int(top_k), 12)
     try:
-        candidates = service.rag.retrieve(cleaned, top_k=max(int(top_k), 8))
+        candidates = service.rag.retrieve(cleaned, top_k=pool_k)
     except Exception:
         return []
 
@@ -255,26 +343,36 @@ def retrieve_related_chunks(service, query: str, top_k: int = 5) -> list[dict]:
     if not scores or max(scores) < _MIN_QUERY_MAX_RERANK_SCORE:
         return []
 
-    relevant = [
-        chunk
-        for chunk, score in sorted(
-            zip(candidates, scores), key=lambda pair: pair[1], reverse=True
-        )
-        if score >= _MIN_CHUNK_RERANK_SCORE
+    sorted_pairs = sorted(zip(candidates, scores), key=lambda pair: pair[1], reverse=True)
+    # Prefer high-confidence chunks (>= 0.0); fall back to >= -0.5 if fewer than 2 strong hits
+    strong = [chunk for chunk, score in sorted_pairs if score >= 0.0]
+    relevant = strong if len(strong) >= 2 else [
+        chunk for chunk, score in sorted_pairs if score >= _MIN_CHUNK_RERANK_SCORE
     ]
-    return relevant[: int(top_k)]
+
+    if top_k is not None:
+        return relevant[: int(top_k)]
+
+    # Dynamic cap proportional to the number of returned search results (varies naturally)
+    if result_count is not None:
+        cap = max(2, min(int(result_count), 10))
+        return relevant[:cap]
+    return relevant[:10]
 
 
 def run_document_search(service, query: str, method: str, top_k: int, operator: str):
-    """Execute document search, enforce relevance gating, and measure time."""
+    """Execute document search, over-fetch to preserve Number of Results after gating, and measure time."""
     started = time.perf_counter()
+    target_k = max(1, int(top_k))
+    fetch_k = target_k if method in ("boolean", "phrase", "wildcard") else min(max(target_k * 2, 20), 60)
+
     raw_results = service.search(
         query.strip(),
         method=method,
-        top_k=int(top_k),
+        top_k=fetch_k,
         operator=operator,
     )
-    results = filter_relevant_documents(service, query, raw_results, method)
+    results = filter_relevant_documents(service, query, raw_results, method, top_k=target_k)
     elapsed = time.perf_counter() - started
     return results, elapsed
 

@@ -88,9 +88,9 @@ section.main > div,
   white-space: nowrap;
 }
 .qx-brand-nav .qx-brand-text {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   color: var(--qx-text);
 }
 .qx-brand-hero {
@@ -102,14 +102,44 @@ section.main > div,
   margin-bottom: 0.45rem;
 }
 .qx-brand-hero .qx-brand-text {
-  font-size: clamp(38px, 5vw, 52px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: clamp(40px, 5.2vw, 54px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
   color: var(--qx-text);
   line-height: 1.08;
 }
 .qx-brand-accent {
+  background: linear-gradient(135deg, #2563EB 0%, #0B63F6 55%, #0284C7 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
   color: var(--qx-blue);
+}
+
+/* Clickable two-tone QueryX brand in Results header */
+.st-key-qx_nav_brand_wrap {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  cursor: pointer !important;
+}
+.st-key-qx_nav_brand_wrap .stButton {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 5 !important;
+}
+.st-key-qx_nav_brand_wrap .stButton > button {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 34px !important;
+  opacity: 0 !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+  border: none !important;
+}
+.st-key-qx_nav_brand_wrap:hover .qx-brand-nav {
+  opacity: 0.86;
+  transition: opacity 0.15s ease;
 }
 
 .qx-home-subtitle {

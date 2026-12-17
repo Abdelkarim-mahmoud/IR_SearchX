@@ -14,12 +14,11 @@ from service import (
 
 def _execute_and_store_rag(service, question: str) -> None:
     try:
-        with st.spinner("Retrieving sources and generating an answer..."):
-            output, elapsed = run_rag_query(
-                service,
-                question,
-                top_k=st.session_state.get("rag_top_k", 5),
-            )
+        output, elapsed = run_rag_query(
+            service,
+            question,
+            top_k=st.session_state.get("rag_top_k", 5),
+        )
         st.session_state.rag_output = output
         st.session_state.rag_query = question
         st.session_state.search_query = question

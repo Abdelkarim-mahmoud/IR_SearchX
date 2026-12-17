@@ -252,9 +252,52 @@ function escapeHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
+function normalizeArabic(text) {
+  return String(text || "")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .trim();
+}
+
+function isArabicText(text) {
+  return /[\u0600-\u06FF]/.test(String(text || ""));
+}
+
 function getWordSuggestions(rawQuery, vocab, limit = 7) {
   const trimmedLeft = rawQuery.replace(/^\s+/, "");
-  if (!trimmedLeft || /\s$/.test(rawQuery)) {
+  if (!trimmedLeft) {
+    return [];
+  }
+
+  if (isArabicText(trimmedLeft)) {
+    const queryNorm = normalizeArabic(trimmedLeft);
+    if (!queryNorm) return [];
+    const strippedQ = queryNorm.startsWith("ال") ? queryNorm.slice(2) : queryNorm;
+    const results = [];
+
+    for (let i = 0; i < vocab.length; i++) {
+      const term = vocab[i];
+      if (!isArabicText(term)) continue;
+      const candNorm = normalizeArabic(term);
+      const strippedC = candNorm.startsWith("ال") ? candNorm.slice(2) : candNorm;
+      const wordMatch = candNorm.split(/\s+/).some((w) => w.startsWith(queryNorm));
+      if (candNorm.startsWith(queryNorm) || (strippedQ && strippedC.startsWith(strippedQ)) || wordMatch) {
+        const matchPos = candNorm.startsWith(queryNorm) ? queryNorm.length : 0;
+        results.push({
+          full: term,
+          prefix: "",
+          typed: term.slice(0, matchPos),
+          rest: term.slice(matchPos),
+        });
+        if (results.length >= limit) break;
+      }
+    }
+    return results;
+  }
+
+  if (/\s$/.test(rawQuery)) {
     return [];
   }
   const tokens = trimmedLeft.split(/\s+/);
@@ -265,6 +308,7 @@ function getWordSuggestions(rawQuery, vocab, limit = 7) {
   const results = [];
   for (let i = 0; i < vocab.length; i++) {
     const word = vocab[i];
+    if (isArabicText(word)) continue;
     if (word.startsWith(last)) {
       results.push({
         full: prefix ? `${prefix} ${word}` : word,
@@ -303,7 +347,7 @@ export default function(component) {
         <div class="qx-pill-anchor">
           <div class="qx-pill">
             <span class="qx-left-icon">${SEARCH_SVG}</span>
-            <input class="qx-input" type="text" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(placeholder)}" />
+            <input class="qx-input" type="text" dir="auto" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(placeholder)}" />
             <button type="button" class="qx-icon-btn qx-clear-btn" title="Clear query" aria-label="Clear">${CLOSE_SVG}</button>
             <div class="qx-bar-icons">${MIC_SVG}${LENS_SVG}</div>
             ${mode === "header" ? `<button type="button" class="qx-icon-btn qx-submit-icon-btn" title="Run search" aria-label="Search">${SEARCH_SVG}</button>` : ""}
@@ -358,7 +402,7 @@ export default function(component) {
             <div class="qx-sugg-row${activeCls}" data-index="${idx}" role="option">
               <div class="qx-sugg-main">
                 ${SUGG_SVG}
-                <span class="qx-sugg-text">${prefixPart}${escapeHtml(item.typed)}<strong>${escapeHtml(item.rest)}</strong></span>
+                <span class="qx-sugg-text" dir="auto">${prefixPart}${escapeHtml(item.typed)}<strong>${escapeHtml(item.rest)}</strong></span>
               </div>
               <button type="button" class="qx-sugg-fill" data-fill-index="${idx}" title="Fill into search bar">↖</button>
             </div>

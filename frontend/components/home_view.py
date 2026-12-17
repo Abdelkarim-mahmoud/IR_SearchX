@@ -81,19 +81,20 @@ def render_home_view(service, resources: dict) -> None:
         action = submit_payload.get("action", "search")
 
         if action == "rag":
+            st.session_state.search_query = cleaned
+            st.session_state.active_tab = "RAG Question Answering"
+            st.session_state.page_mode = "results"
             if not cleaned:
-                st.warning("Enter a question first to ask with RAG.")
+                st.session_state.rag_output = None
+                st.session_state.rag_error = None
+                st.rerun()
             else:
-                st.session_state.search_query = cleaned
-                st.session_state.active_tab = "RAG Question Answering"
-                st.session_state.page_mode = "results"
                 try:
-                    with st.spinner("Retrieving sources and generating an answer..."):
-                        output, elapsed = run_rag_query(
-                            service,
-                            cleaned,
-                            top_k=st.session_state.get("rag_top_k", 5),
-                        )
+                    output, elapsed = run_rag_query(
+                        service,
+                        cleaned,
+                        top_k=st.session_state.get("rag_top_k", 5),
+                    )
                     st.session_state.rag_output = output
                     st.session_state.rag_query = cleaned
                     st.session_state.rag_elapsed = elapsed
@@ -109,19 +110,18 @@ def render_home_view(service, resources: dict) -> None:
                 st.warning("Enter a query to search the document collection.")
             else:
                 try:
-                    with st.spinner("Searching documents and related chunks..."):
-                        results, elapsed = run_document_search(
-                            service,
-                            cleaned,
-                            method=st.session_state.get("search_method", "hybrid"),
-                            top_k=st.session_state.get("result_count", 10),
-                            operator=st.session_state.get("boolean_operator", "AND"),
-                        )
-                        chunks = retrieve_related_chunks(
-                            service,
-                            cleaned,
-                            top_k=st.session_state.get("rag_top_k", 5),
-                        )
+                    results, elapsed = run_document_search(
+                        service,
+                        cleaned,
+                        method=st.session_state.get("search_method", "hybrid"),
+                        top_k=st.session_state.get("result_count", 10),
+                        operator=st.session_state.get("boolean_operator", "AND"),
+                    )
+                    chunks = retrieve_related_chunks(
+                        service,
+                        cleaned,
+                        result_count=len(results),
+                    )
                     st.session_state.search_query = cleaned
                     st.session_state.search_results = results
                     st.session_state.search_chunks = chunks

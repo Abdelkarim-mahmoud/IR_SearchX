@@ -147,14 +147,13 @@ def render_results_view(
         )
     cards_html.append("</div>")
 
-    if chunks:
+    if chunks and results:
         docs_col, chunks_col = st.columns([1.65, 1.0], gap="large", vertical_alignment="top")
         with docs_col:
-            if results:
-                st.markdown("".join(cards_html), unsafe_allow_html=True)
-            else:
-                st.info("No exact document matches for this method, showing related semantic chunks.")
+            st.markdown("".join(cards_html), unsafe_allow_html=True)
         with chunks_col:
             _render_chunks_panel(chunks, query, doc_lookup)
+    elif chunks:
+        _render_chunks_panel(chunks, query, doc_lookup)
     else:
         st.markdown("".join(cards_html), unsafe_allow_html=True)

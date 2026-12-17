@@ -15,7 +15,6 @@ from components.info_views import render_about_view, render_help_view
 from components.navbar import (
     render_navigation_tabs,
     render_results_header,
-    render_results_suggestions,
     render_search_controls,
 )
 from components.rag_view import render_rag_view
@@ -63,12 +62,11 @@ def _handle_results_submission(service, query_text: str, active_tab: str) -> Non
 
     if active_tab == "RAG Question Answering":
         try:
-            with st.spinner("Retrieving sources and generating an answer..."):
-                output, elapsed = run_rag_query(
-                    service,
-                    cleaned,
-                    top_k=st.session_state.get("rag_top_k", 5),
-                )
+            output, elapsed = run_rag_query(
+                service,
+                cleaned,
+                top_k=st.session_state.get("rag_top_k", 5),
+            )
             st.session_state.rag_output = output
             st.session_state.rag_query = cleaned
             st.session_state.rag_elapsed = elapsed
@@ -81,19 +79,18 @@ def _handle_results_submission(service, query_text: str, active_tab: str) -> Non
             st.rerun()
     else:
         try:
-            with st.spinner("Searching documents and related chunks..."):
-                results, elapsed = run_document_search(
-                    service,
-                    cleaned,
-                    method=st.session_state.get("search_method", "hybrid"),
-                    top_k=st.session_state.get("result_count", 10),
-                    operator=st.session_state.get("boolean_operator", "AND"),
-                )
-                chunks = retrieve_related_chunks(
-                    service,
-                    cleaned,
-                    top_k=st.session_state.get("rag_top_k", 5),
-                )
+            results, elapsed = run_document_search(
+                service,
+                cleaned,
+                method=st.session_state.get("search_method", "hybrid"),
+                top_k=st.session_state.get("result_count", 10),
+                operator=st.session_state.get("boolean_operator", "AND"),
+            )
+            chunks = retrieve_related_chunks(
+                service,
+                cleaned,
+                result_count=len(results),
+            )
             st.session_state.search_results = results
             st.session_state.search_chunks = chunks
             st.session_state.search_elapsed = elapsed
@@ -117,8 +114,7 @@ def main() -> None:
     _init_session_state()
 
     try:
-        with st.spinner("Loading search indexes..."):
-            service, resources, doc_lookup = initialize_system()
+        service, resources, doc_lookup = initialize_system()
     except Exception as exc:
         st.error(f"Search could not be initialized: {exc}")
         st.stop()
@@ -149,11 +145,6 @@ def main() -> None:
         st.error(f"Search failed: {st.session_state.search_error}")
 
     if active_tab in ("All", "Document Search"):
-        render_results_suggestions(
-            service=service,
-            resources=resources,
-            query=st.session_state.get("search_query", ""),
-        )
         render_search_controls(service=service, auto_refresh=True, centered=False)
         render_results_view(
             results=st.session_state.get("search_results") or [],

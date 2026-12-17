@@ -57,7 +57,7 @@ def render_search_controls(service=None, auto_refresh: bool = False, centered: b
             st.session_state.search_chunks = retrieve_related_chunks(
                 service,
                 query,
-                top_k=st.session_state.get("rag_top_k", 5),
+                result_count=len(results),
             )
             st.session_state.search_elapsed = elapsed
             st.session_state.search_error = None
@@ -154,17 +154,10 @@ def render_results_header(resources: dict) -> tuple[str, bool, bool]:
         wrap=False,
         gap="medium",
     ):
-        # Brand cluster (borderless tertiary button + crisp magnifying glass icon)
-        with st.container(
-            horizontal=True,
-            width="content",
-            vertical_alignment="center",
-            wrap=False,
-            gap="xsmall",
-        ):
+        # Brand cluster (two-tone QueryX logo + transparent clickable overlay back to Home)
+        with st.container(key="qx_nav_brand_wrap", width="content"):
             st.markdown(
-                f'<span class="qx-header-bar"></span><span class="qx-brand-click-marker"></span>'
-                f'<div style="display:flex;align-items:center;">{logo_svg(26)}</div>',
+                '<span class="qx-header-bar"></span>' + brand_html(large=False),
                 unsafe_allow_html=True,
                 width="content",
             )
