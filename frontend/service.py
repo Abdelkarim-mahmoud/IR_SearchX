@@ -181,6 +181,60 @@ def get_suggestions(query: str, resources: dict, limit: int = 6) -> list[str]:
     return suggestions
 
 
+
+def get_spelling_suggestion(query: str, resources: dict) -> str | None:
+    """Return an optional corrected query using the existing K-gram and inverted indexes."""
+    import re
+    from backend.spelling_correction import final_spelling_correction
+
+    if not query or not query.strip():
+        return None
+
+    kgram_index = resources.get("kgram_index", {})
+    inverted_index = resources.get("inverted_index", {})
+
+    if not kgram_index or not inverted_index or "*" in query:
+        return None
+
+    # Derive term frequency from the existing inverted index.
+    term_frequency = {}
+    for term, postings in inverted_index.items():
+        if isinstance(postings, dict):
+            term_frequency[term] = sum(
+                len(pos) if isinstance(pos, (list, tuple, set)) else 1
+                for pos in postings.values()
+            )
+        else:
+            term_frequency[term] = 1
+
+    corrected_query = query
+
+    for match in re.finditer(r"[A-Za-z][A-Za-z0-9_-]*", query):
+        word = match.group(0)
+        normalized = word.lower()
+
+        if len(normalized) < 3 or normalized in inverted_index:
+            continue
+
+        suggestions = final_spelling_correction(
+            normalized,
+            kgram_index,
+            term_frequency,
+            max_distance=2,
+            top_n=1,
+        )
+
+        if suggestions:
+            candidate = suggestions[0]["word"]
+            corrected_query = (
+                corrected_query[:match.start()]
+                + candidate
+                + corrected_query[match.end():]
+            )
+
+    return corrected_query if corrected_query.lower() != query.lower() else None
+
+
 def highlighted_snippet(content: str, query: str, limit: int = 280) -> str:
     """Create a clean snippet with matched query terms bolded like Google results."""
     raw = re.sub(r"\s+", " ", str(content or "")).strip()
@@ -304,15 +358,16 @@ def filter_relevant_documents(
         for item in results
     ]
     scores = _rerank_scores(service, query.strip(), texts)
-    if not scores or max(scores) < _MIN_QUERY_MAX_RERANK_SCORE:
+    if not scores:
         return []
 
-    relevant = [
-        item
-        for item, score in zip(results, scores)
-        if score >= _MIN_ITEM_RERANK_SCORE
-    ]
-    return relevant[:target_k]
+    # Keep retrieved candidates and use the Cross-Encoder only for ranking.
+    ranked = sorted(
+        zip(results, scores),
+        key=lambda pair: pair[1],
+        reverse=True,
+    )
+    return [item for item, _ in ranked[:target_k]]
 
 
 def retrieve_related_chunks(
@@ -400,14 +455,17 @@ def _cached_search_bundle(
     doc_scores = all_scores[: len(doc_texts)]
     chunk_scores = all_scores[len(doc_texts) :]
 
-    if not doc_scores or max(doc_scores) < _MIN_QUERY_MAX_RERANK_SCORE:
+    if not doc_scores:
         docs = []
     else:
-        docs = [
-            item
-            for item, score in zip(raw_results, doc_scores)
-            if score >= _MIN_ITEM_RERANK_SCORE
-        ][:target_k]
+        # Keep retrieved candidates even when all Cross-Encoder scores are negative.
+        # The Cross-Encoder ranks results; it does not decide whether candidates exist.
+        ranked_docs = sorted(
+            zip(raw_results, doc_scores),
+            key=lambda pair: pair[1],
+            reverse=True,
+        )
+        docs = [item for item, _ in ranked_docs[:target_k]]
 
     if not chunk_scores or max(chunk_scores) < _MIN_QUERY_MAX_RERANK_SCORE:
         chunks = []

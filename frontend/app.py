@@ -58,6 +58,7 @@ def _handle_results_submission(service, query_text: str, active_tab: str) -> Non
         return
 
     st.session_state.search_query = cleaned
+    st.session_state["_auto_spelling_key"] = None
 
     if active_tab == "RAG Question Answering":
         try:
@@ -139,10 +140,114 @@ def main() -> None:
         st.error(f"Search failed: {st.session_state.search_error}")
 
     if active_tab in ("All", "Document Search"):
+        from frontend.service import get_spelling_suggestion
+
+        current_query = st.session_state.get("search_query", "")
+        suggestion = get_spelling_suggestion(current_query, resources)
+
+        display_query = current_query
+
+        if suggestion:
+            auto_key = (
+                current_query,
+                suggestion,
+                st.session_state.get("search_method", "hybrid"),
+                st.session_state.get("result_count", 10),
+            )
+
+            if st.session_state.get("_auto_spelling_key") != auto_key:
+                try:
+                    corrected_results, corrected_chunks, corrected_elapsed = (
+                        execute_search_bundle(
+                            service,
+                            suggestion,
+                            method=st.session_state.get("search_method", "hybrid"),
+                            top_k=st.session_state.get("result_count", 10),
+                            operator=st.session_state.get("boolean_operator", "AND"),
+                        )
+                    )
+
+                    st.session_state.search_results = corrected_results
+                    st.session_state.search_chunks = corrected_chunks
+                    st.session_state.search_elapsed = corrected_elapsed
+                    st.session_state.search_error = None
+                    st.session_state["_auto_spelling_key"] = auto_key
+                    display_query = suggestion
+
+                except Exception as exc:
+                    st.session_state.search_error = str(exc)
+                    st.session_state["_auto_spelling_key"] = auto_key
+
+            else:
+                display_query = suggestion
+
+            st.markdown(
+                """
+                <style>
+                div.st-key-apply_spelling_correction button {
+                    width: 100%;
+                    min-height: 64px;
+                    background-color: #17263B !important;
+                    color: #45A5E8 !important;
+                    border: none !important;
+                    border-radius: 12px !important;
+                    text-align: left !important;
+                    justify-content: flex-start !important;
+                    padding: 16px 24px !important;
+                    box-shadow: none !important;
+                    cursor: pointer !important;
+                }
+
+                div.st-key-apply_spelling_correction button:hover,
+                div.st-key-apply_spelling_correction button:focus,
+                div.st-key-apply_spelling_correction button:active {
+                    background-color: #17263B !important;
+                    color: #45A5E8 !important;
+                    border: none !important;
+                    box-shadow: none !important;
+                }
+
+                div.st-key-apply_spelling_correction button p {
+                    color: #45A5E8 !important;
+                    font-size: 17px !important;
+                    font-weight: 600 !important;
+                }
+                </style>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            if st.button(
+                f"Did you mean: {suggestion}?",
+                key="apply_spelling_correction",
+                use_container_width=True,
+            ):
+                try:
+                    corrected_results, corrected_chunks, corrected_elapsed = (
+                        execute_search_bundle(
+                            service,
+                            suggestion,
+                            method=st.session_state.get("search_method", "hybrid"),
+                            top_k=st.session_state.get("result_count", 10),
+                            operator=st.session_state.get("boolean_operator", "AND"),
+                        )
+                    )
+
+                    st.session_state.search_query = suggestion
+                    st.session_state.search_results = corrected_results
+                    st.session_state.search_chunks = corrected_chunks
+                    st.session_state.search_elapsed = corrected_elapsed
+                    st.session_state.search_error = None
+                    st.rerun()
+
+                except Exception as exc:
+                    st.session_state.search_error = str(exc)
+                    st.rerun()
+
         render_search_controls(service=service, auto_refresh=True, centered=False)
         render_results_view(
             results=st.session_state.get("search_results") or [],
-            query=st.session_state.get("search_query", ""),
+            query=display_query,
             doc_lookup=doc_lookup,
             method=st.session_state.get("search_method", "hybrid"),
             elapsed=st.session_state.get("search_elapsed"),
