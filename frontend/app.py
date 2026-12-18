@@ -12,10 +12,18 @@ if str(FRONTEND_DIR) not in sys.path:
 from components.footer import render_footer
 from components.home_view import render_home_view
 from components.info_views import render_about_view, render_help_view
-from components.navbar import render_navigation_tabs, render_results_header, render_search_controls
+from components.navbar import (
+    render_navigation_tabs,
+    render_results_header,
+    render_search_controls,
+)
 from components.rag_view import render_rag_view
 from components.results_view import render_results_view
-from service import initialize_system, run_document_search, run_rag_query
+from service import (
+    execute_search_bundle,
+    initialize_system,
+    run_rag_query,
+)
 from styles import apply_theme
 
 
@@ -24,13 +32,12 @@ def _init_session_state() -> None:
         "page_mode": "home",
         "active_tab": "All",
         "search_query": "",
-        "home_query_input": "",
-        "results_query_input": "",
         "search_method": "hybrid",
         "result_count": 10,
         "boolean_operator": "AND",
         "rag_top_k": 5,
         "search_results": None,
+        "search_chunks": [],
         "search_elapsed": None,
         "search_error": None,
         "rag_output": None,
@@ -51,16 +58,14 @@ def _handle_results_submission(service, query_text: str, active_tab: str) -> Non
         return
 
     st.session_state.search_query = cleaned
-    st.session_state.home_query_input = cleaned
 
     if active_tab == "RAG Question Answering":
         try:
-            with st.spinner("Retrieving sources and generating an answer..."):
-                output, elapsed = run_rag_query(
-                    service,
-                    cleaned,
-                    top_k=st.session_state.get("rag_top_k", 5),
-                )
+            output, elapsed = run_rag_query(
+                service,
+                cleaned,
+                top_k=st.session_state.get("rag_top_k", 5),
+            )
             st.session_state.rag_output = output
             st.session_state.rag_query = cleaned
             st.session_state.rag_elapsed = elapsed
@@ -73,15 +78,15 @@ def _handle_results_submission(service, query_text: str, active_tab: str) -> Non
             st.rerun()
     else:
         try:
-            with st.spinner("Searching documents..."):
-                results, elapsed = run_document_search(
-                    service,
-                    cleaned,
-                    method=st.session_state.get("search_method", "hybrid"),
-                    top_k=st.session_state.get("result_count", 10),
-                    operator=st.session_state.get("boolean_operator", "AND"),
-                )
+            results, chunks, elapsed = execute_search_bundle(
+                service,
+                cleaned,
+                method=st.session_state.get("search_method", "hybrid"),
+                top_k=st.session_state.get("result_count", 10),
+                operator=st.session_state.get("boolean_operator", "AND"),
+            )
             st.session_state.search_results = results
+            st.session_state.search_chunks = chunks
             st.session_state.search_elapsed = elapsed
             st.session_state.search_error = None
             if active_tab == "About":
@@ -103,8 +108,7 @@ def main() -> None:
     _init_session_state()
 
     try:
-        with st.spinner("Loading search indexes..."):
-            service, resources, doc_lookup = initialize_system()
+        service, resources, doc_lookup = initialize_system()
     except Exception as exc:
         st.error(f"Search could not be initialized: {exc}")
         st.stop()
@@ -121,8 +125,12 @@ def main() -> None:
         render_footer(resources)
         return
 
-    query_text, submitted = render_results_header()
+    query_text, submitted, cleared = render_results_header(resources)
     active_tab = render_navigation_tabs()
+
+    if cleared:
+        st.session_state.search_query = ""
+        st.rerun()
 
     if submitted:
         _handle_results_submission(service, query_text, active_tab)
@@ -138,6 +146,7 @@ def main() -> None:
             doc_lookup=doc_lookup,
             method=st.session_state.get("search_method", "hybrid"),
             elapsed=st.session_state.get("search_elapsed"),
+            chunks=st.session_state.get("search_chunks") or [],
         )
     elif active_tab == "RAG Question Answering":
         render_rag_view(service, doc_lookup)
