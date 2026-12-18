@@ -139,6 +139,32 @@ def main() -> None:
         st.error(f"Search failed: {st.session_state.search_error}")
 
     if active_tab in ("All", "Document Search"):
+        from frontend.service import get_spelling_suggestion
+
+        current_query = st.session_state.get("search_query", "")
+        suggestion = get_spelling_suggestion(current_query, resources)
+
+        if suggestion:
+            st.info(f"Did you mean: **{suggestion}**?")
+            if st.button("Search with corrected spelling", key="apply_spelling_correction"):
+                try:
+                    corrected_results, corrected_chunks, corrected_elapsed = execute_search_bundle(
+                        service,
+                        suggestion,
+                        method=st.session_state.get("search_method", "hybrid"),
+                        top_k=st.session_state.get("result_count", 10),
+                        operator=st.session_state.get("boolean_operator", "AND"),
+                    )
+                    st.session_state.search_query = suggestion
+                    st.session_state.search_results = corrected_results
+                    st.session_state.search_chunks = corrected_chunks
+                    st.session_state.search_elapsed = corrected_elapsed
+                    st.session_state.search_error = None
+                    st.rerun()
+                except Exception as exc:
+                    st.session_state.search_error = str(exc)
+                    st.rerun()
+
         render_search_controls(service=service, auto_refresh=True, centered=False)
         render_results_view(
             results=st.session_state.get("search_results") or [],
