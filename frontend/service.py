@@ -358,15 +358,16 @@ def filter_relevant_documents(
         for item in results
     ]
     scores = _rerank_scores(service, query.strip(), texts)
-    if not scores or max(scores) < _MIN_QUERY_MAX_RERANK_SCORE:
+    if not scores:
         return []
 
-    relevant = [
-        item
-        for item, score in zip(results, scores)
-        if score >= _MIN_ITEM_RERANK_SCORE
-    ]
-    return relevant[:target_k]
+    # Keep retrieved candidates and use the Cross-Encoder only for ranking.
+    ranked = sorted(
+        zip(results, scores),
+        key=lambda pair: pair[1],
+        reverse=True,
+    )
+    return [item for item, _ in ranked[:target_k]]
 
 
 def retrieve_related_chunks(
@@ -454,14 +455,17 @@ def _cached_search_bundle(
     doc_scores = all_scores[: len(doc_texts)]
     chunk_scores = all_scores[len(doc_texts) :]
 
-    if not doc_scores or max(doc_scores) < _MIN_QUERY_MAX_RERANK_SCORE:
+    if not doc_scores:
         docs = []
     else:
-        docs = [
-            item
-            for item, score in zip(raw_results, doc_scores)
-            if score >= _MIN_ITEM_RERANK_SCORE
-        ][:target_k]
+        # Keep retrieved candidates even when all Cross-Encoder scores are negative.
+        # The Cross-Encoder ranks results; it does not decide whether candidates exist.
+        ranked_docs = sorted(
+            zip(raw_results, doc_scores),
+            key=lambda pair: pair[1],
+            reverse=True,
+        )
+        docs = [item for item, _ in ranked_docs[:target_k]]
 
     if not chunk_scores or max(chunk_scores) < _MIN_QUERY_MAX_RERANK_SCORE:
         chunks = []
