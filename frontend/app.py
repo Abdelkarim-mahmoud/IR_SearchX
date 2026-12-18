@@ -149,26 +149,32 @@ def main() -> None:
                 """
                 <style>
                 div.st-key-apply_spelling_correction button {
-                    background-color: #173B63 !important;
-                    color: #FFFFFF !important;
-                    border: 1px solid #2878B8 !important;
-                    border-radius: 10px !important;
-                    transition: background-color 0.2s ease;
+                    width: 100%;
+                    min-height: 64px;
+                    background-color: #17263B !important;
+                    color: #45A5E8 !important;
+                    border: none !important;
+                    border-radius: 12px !important;
+                    text-align: left !important;
+                    justify-content: flex-start !important;
+                    padding: 16px 24px !important;
+                    box-shadow: none !important;
+                    cursor: pointer !important;
                 }
 
-                div.st-key-apply_spelling_correction button:hover {
-                    background-color: #245B8F !important;
-                    color: #FFFFFF !important;
-                    border-color: #4A9FE5 !important;
-                }
-
+                div.st-key-apply_spelling_correction button:hover,
                 div.st-key-apply_spelling_correction button:focus,
                 div.st-key-apply_spelling_correction button:active {
-                    color: #FFFFFF !important;
+                    background-color: #17263B !important;
+                    color: #45A5E8 !important;
+                    border: none !important;
+                    box-shadow: none !important;
                 }
 
                 div.st-key-apply_spelling_correction button p {
-                    color: #FFFFFF !important;
+                    color: #45A5E8 !important;
+                    font-size: 17px !important;
+                    font-weight: 600 !important;
                 }
                 </style>
                 """,
@@ -178,6 +184,7 @@ def main() -> None:
             if st.button(
                 f"Did you mean: {suggestion}?",
                 key="apply_spelling_correction",
+                use_container_width=True,
             ):
                 try:
                     corrected_results, corrected_chunks, corrected_elapsed = (
