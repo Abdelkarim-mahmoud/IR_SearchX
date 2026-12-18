@@ -145,22 +145,58 @@ def main() -> None:
         suggestion = get_spelling_suggestion(current_query, resources)
 
         if suggestion:
-            st.info(f"Did you mean: **{suggestion}**?")
-            if st.button("Search with corrected spelling", key="apply_spelling_correction"):
+            st.markdown(
+                """
+                <style>
+                div.st-key-apply_spelling_correction button {
+                    background-color: #173B63 !important;
+                    color: #FFFFFF !important;
+                    border: 1px solid #2878B8 !important;
+                    border-radius: 10px !important;
+                    transition: background-color 0.2s ease;
+                }
+
+                div.st-key-apply_spelling_correction button:hover {
+                    background-color: #245B8F !important;
+                    color: #FFFFFF !important;
+                    border-color: #4A9FE5 !important;
+                }
+
+                div.st-key-apply_spelling_correction button:focus,
+                div.st-key-apply_spelling_correction button:active {
+                    color: #FFFFFF !important;
+                }
+
+                div.st-key-apply_spelling_correction button p {
+                    color: #FFFFFF !important;
+                }
+                </style>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            if st.button(
+                f"Did you mean: {suggestion}?",
+                key="apply_spelling_correction",
+            ):
                 try:
-                    corrected_results, corrected_chunks, corrected_elapsed = execute_search_bundle(
-                        service,
-                        suggestion,
-                        method=st.session_state.get("search_method", "hybrid"),
-                        top_k=st.session_state.get("result_count", 10),
-                        operator=st.session_state.get("boolean_operator", "AND"),
+                    corrected_results, corrected_chunks, corrected_elapsed = (
+                        execute_search_bundle(
+                            service,
+                            suggestion,
+                            method=st.session_state.get("search_method", "hybrid"),
+                            top_k=st.session_state.get("result_count", 10),
+                            operator=st.session_state.get("boolean_operator", "AND"),
+                        )
                     )
+
                     st.session_state.search_query = suggestion
                     st.session_state.search_results = corrected_results
                     st.session_state.search_chunks = corrected_chunks
                     st.session_state.search_elapsed = corrected_elapsed
                     st.session_state.search_error = None
                     st.rerun()
+
                 except Exception as exc:
                     st.session_state.search_error = str(exc)
                     st.rerun()
